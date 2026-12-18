@@ -46,9 +46,10 @@ export async function createAgnesVideoTask(
         Promise.all(audioReferences.map((item) => resolveAgnesMediaUrl(item.url, item.storageKey))),
     ]);
     const imageRoles = resolveVideoImageReferences(references, options, { videoCount: videoUrls.length, audioCount: audioUrls.length }).map(({ role }) => role);
-    const payload = modelName === "agnes-video-v2.0"
-        ? buildAgnesV20Payload(config, modelName, normalizedPrompt, imageUrls, imageRoles, videoUrls, audioUrls, options)
-        : buildAgnesV25Payload(config, modelName, normalizedPrompt, imageUrls, imageRoles, videoUrls, audioUrls);
+    const payload =
+        modelName === "agnes-video-v2.0"
+            ? buildAgnesV20Payload(config, modelName, normalizedPrompt, imageUrls, imageRoles, videoUrls, audioUrls, options)
+            : buildAgnesV25Payload(config, modelName, normalizedPrompt, imageUrls, imageRoles, videoUrls, audioUrls);
 
     try {
         const raw = await deps.transport.post<ApiEnvelope<AgnesTaskResponse>>(deps.transport.apiUrl("/videos"), payload, options);
@@ -65,7 +66,9 @@ export async function pollAgnesVideoTask(deps: VideoProviderDeps, config: Resolv
     try {
         const raw = await deps.transport.get<ApiEnvelope<AgnesTaskResponse>>(agnesPollUrl(config, task.id, modelOptionName(task.model)), options);
         const state = deps.response.unwrapEnvelope(raw, "Agnes 接口没有返回任务状态");
-        const status = String(state.status || "").trim().toLowerCase();
+        const status = String(state.status || "")
+            .trim()
+            .toLowerCase();
         if (status === "completed" || status === "succeeded" || status === "success" || status === "done") {
             const url = String(state.metadata?.url || state.url || "").trim();
             if (!url) return { status: "failed", error: "Agnes 任务已完成但没有返回视频 URL" };
@@ -102,7 +105,11 @@ function buildAgnesV25Payload(config: ResolvedAiConfig, model: string, prompt: s
         if (size !== "720P") throw new Error("Agnes Video 2.5 Flash 仅支持 720P");
         if (images.length > 5) throw new Error("Agnes Video 2.5 Flash 最多支持 5 张参考图");
         if (videos.length) throw new Error("Agnes Video 2.5 Flash 不支持参考视频");
+    } else {
+        if (images.length > 8) throw new Error("Agnes Video 2.5 最多支持 8 张参考图");
+        if (videos.length > 1) throw new Error("Agnes Video 2.5 最多支持 1 个参考视频");
     }
+    if (audios.length > 3) throw new Error("Agnes Video 2.5 最多支持 3 段参考音频");
     const hasReferenceImages = imageRoles.includes("reference_image");
     const hasFrameImages = imageRoles.includes("first_frame") || imageRoles.includes("last_frame");
     if (hasFrameImages && (hasReferenceImages || videos.length || audios.length)) throw new Error("Agnes Video 2.5 不能同时混用首尾帧和角色、视频或音频参考素材");
@@ -159,15 +166,22 @@ function agnesSeconds(value: string) {
 }
 
 function agnesResolution(value: string) {
-    const normalized = String(value || "720").trim().toLowerCase();
+    const normalized = String(value || "720")
+        .trim()
+        .toLowerCase();
     if (normalized === "auto" || normalized === "720" || normalized === "720p") return "720P";
-    if (normalized === "960" || normalized === "960p") return "960P";
+    if (normalized === "1080" || normalized === "1080p") return "1080P";
+    if (normalized === "1k") return "1K";
+    // 渠道配置会把 2K 规范化成 1440，这里再映射回官方 size。
     if (normalized === "2k" || normalized === "1440" || normalized === "1440p") return "2K";
-    throw new Error("Agnes Video 2.5 分辨率必须是 720P、960P 或 2K");
+    throw new Error("Agnes Video 2.5 分辨率必须是 720P、1080P、1K 或 2K");
 }
 
 function agnesAspectRatio(value: string) {
-    const normalized = String(value || "16:9").trim().toLowerCase().replace("×", "x");
+    const normalized = String(value || "16:9")
+        .trim()
+        .toLowerCase()
+        .replace("×", "x");
     if (normalized === "auto" || !normalized) return "16:9";
     const direct = AGNES_ASPECT_RATIOS.find((ratio) => ratio === normalized);
     if (direct) return direct;

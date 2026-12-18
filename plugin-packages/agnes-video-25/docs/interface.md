@@ -82,7 +82,7 @@
 
 ## 兼容边界
 
-该包只代表上述线协议 profile；同一品牌的其他 endpoint、云区域或网关包装必须使用独立插件，不能根据模型名猜测。
+Agnes Video 2.5 的 size 只接受 720P、1080P、1K、2K。reference 模式最多 8 张参考图、1 个参考视频、3 段参考音频。2.5 Flash 只接受 720P，最多 5 张参考图、3 段参考音频，不接受参考视频。keyframe 不能同时带 images、audios 或 videos。
 
 <!-- YINGCE_MANIFEST_CONTRACT_START -->
 ## Manifest 完整接口定义
@@ -94,7 +94,7 @@
   "apiVersion": "yingce.plugin/v2",
   "id": "agnes-video-25",
   "name": "Agnes Video 2.5 / 2.5 Flash",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "author": "Agnes AI / 影策",
   "description": "Agnes Video 2.5 / 2.5 Flash 独立请求协议插件。",
   "documentation": "<当前插件的完整 documentation，由 README.md 与 docs/interface.md 拼接而成；为避免 JSON 递归，此处不重复展开正文。>",
@@ -269,12 +269,13 @@
                 },
                 [
                   "720P",
-                  "960P",
+                  "1080P",
+                  "1K",
                   "2K"
                 ]
               ]
             },
-            "message": "Agnes Video 2.5 分辨率必须是 720P、960P 或 2K"
+            "message": "Agnes Video 2.5 分辨率必须是 720P、1080P、1K 或 2K"
           },
           {
             "assert": {
@@ -365,6 +366,69 @@
               }
             },
             "message": "Agnes Video 2.5 不能同时混用首尾帧和角色、视频或音频参考素材"
+          },
+          {
+            "assert": {
+              "$or": [
+                {
+                  "$eq": [
+                    {
+                      "$ref": "request.model"
+                    },
+                    "agnes-video-2.5-flash"
+                  ]
+                },
+                {
+                  "$lte": [
+                    {
+                      "$len": {
+                        "$ref": "request.images"
+                      }
+                    },
+                    8
+                  ]
+                }
+              ]
+            },
+            "message": "Agnes Video 2.5 最多支持 8 张参考图"
+          },
+          {
+            "assert": {
+              "$or": [
+                {
+                  "$eq": [
+                    {
+                      "$ref": "request.model"
+                    },
+                    "agnes-video-2.5-flash"
+                  ]
+                },
+                {
+                  "$lte": [
+                    {
+                      "$len": {
+                        "$ref": "request.videos"
+                      }
+                    },
+                    1
+                  ]
+                }
+              ]
+            },
+            "message": "Agnes Video 2.5 最多支持 1 个参考视频"
+          },
+          {
+            "assert": {
+              "$lte": [
+                {
+                  "$len": {
+                    "$ref": "request.audios"
+                  }
+                },
+                3
+              ]
+            },
+            "message": "Agnes Video 2.5 最多支持 3 段参考音频"
           },
           {
             "assert": {

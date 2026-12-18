@@ -212,6 +212,10 @@ func videoResolutionNameRequest(profile *VideoCapabilityConfig, value string) st
 	if requested == "2160" || requested == "2160p" {
 		candidates = append(candidates, "4k")
 	}
+	// 渠道配置把 2K 存成 1440。官方档位写成 2K 的模型（Agnes、MiniMax）仍要能对上。
+	if requested == "2k" || requested == "1440" || requested == "1440p" {
+		candidates = append(candidates, "2k", "1440p")
+	}
 	for _, supported := range profile.Resolutions {
 		for _, candidate := range candidates {
 			if strings.EqualFold(strings.TrimSpace(supported), candidate) {

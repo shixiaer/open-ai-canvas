@@ -285,14 +285,14 @@ func TestNormalizeStatusCoversNovitaTerminalValues(t *testing.T) {
 func TestAgnesMapsOfficialCreateAndPollContracts(t *testing.T) {
 	adapter, _ := Builtins().Get("agnes-video")
 	create, err := adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{
-		Model: "agnes-video-2.5", Prompt: "use the first frame", Duration: 5, Resolution: "960P", AspectRatio: "16:9",
+		Model: "agnes-video-2.5", Prompt: "use the first frame", Duration: 5, Resolution: "1080P", AspectRatio: "16:9",
 		Images: []MediaReference{{URL: "https://cdn.example/first.png"}},
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	body := create.Body.(map[string]any)
-	if create.Path != "/v1/videos" || body["mode"] != "keyframe" || body["seconds"] != "5" || body["size"] != "960P" || body["first_frame"] != "https://cdn.example/first.png" {
+	if create.Path != "/v1/videos" || body["mode"] != "keyframe" || body["seconds"] != "5" || body["size"] != "1080P" || body["first_frame"] != "https://cdn.example/first.png" {
 		t.Fatalf("create = %#v", create)
 	}
 	poll, err := adapter.BuildPoll(context.Background(), PollContext{Model: "agnes-video-2.5", TaskID: "video/1"})
@@ -334,6 +334,40 @@ func TestAgnesVideo25SeparatesHistoricalPixelSizeFromResolutionTier(t *testing.T
 	}
 	if body["size"] == "1280x720" {
 		t.Fatalf("Agnes size must be a resolution tier: %#v", body)
+	}
+}
+
+func TestAgnesVideo25RejectsRetiredResolutionAndExtraReferences(t *testing.T) {
+	adapter, _ := Builtins().Get("agnes-video")
+	_, err := adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{Model: "agnes-video-2.5", Prompt: "test", Duration: 5, Resolution: "960P"}})
+	if err == nil || !strings.Contains(err.Error(), "1080P") {
+		t.Fatalf("resolution error = %v", err)
+	}
+	images := make([]MediaReference, 9)
+	for index := range images {
+		images[index] = MediaReference{URL: "https://cdn.example/ref.png", Role: "reference_image"}
+	}
+	_, err = adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{Model: "agnes-video-2.5", Prompt: "test", Duration: 5, Images: images}})
+	if err == nil || !strings.Contains(err.Error(), "8 张") {
+		t.Fatalf("image error = %v", err)
+	}
+	_, err = adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{Model: "agnes-video-2.5", Prompt: "test", Duration: 5, Videos: []MediaReference{{URL: "https://cdn.example/a.mp4"}, {URL: "https://cdn.example/b.mp4"}}}})
+	if err == nil || !strings.Contains(err.Error(), "1 个参考视频") {
+		t.Fatalf("video error = %v", err)
+	}
+	oneK, err := adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{Model: "agnes-video-2.5", Prompt: "test", Duration: 5, Resolution: "1k", AspectRatio: "1:1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if oneK.Body.(map[string]any)["size"] != "1K" {
+		t.Fatalf("1K body = %#v", oneK.Body)
+	}
+	stored, err := adapter.BuildCreate(context.Background(), RequestContext{Request: GenerationRequest{Model: "agnes-video-2.5", Prompt: "test", Duration: 5, Resolution: "1440", AspectRatio: "16:9"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Body.(map[string]any)["size"] != "2K" {
+		t.Fatalf("stored 2K alias body = %#v", stored.Body)
 	}
 }
 

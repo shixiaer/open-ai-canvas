@@ -5,6 +5,15 @@ description: 当前项目已实现功能的手工验证清单与未确认边界
 
 # 待测试
 
+## Agnes 国际站视频档位
+
+对照 [Agnes Video 2.5](https://www.agnes-ai.com/zh-Hans/docs/agnes-video-25) 与 [wiki 索引](https://wiki.agnes-ai.com/llms.txt) 后，2.5 的分辨率改为 `720P`、`1080P`、`1K`、`2K`，参考图最多 8 张、参考视频最多 1 个；2.5 Flash 仍只接受 `720P`、最多 5 张参考图，且不接受参考视频。图像插件默认 Base URL 仍是国内站 `https://api.agnes-ai.cn`。
+
+- [ ] 用国际站渠道（视频 Base URL `https://apihub.agnes-ai.com/v1`）分别提交 2.5 的 `720P`、`1080P`、`1K`、`2K`，以及 Flash 的 `720P`。确认 `960P` 在提交前被拒绝。
+- [ ] 2.5 的 reference 模式提交 8 张参考图和 1 个参考视频可以通过校验；第 9 张图或第 2 个参考视频在发往上游前被拒绝。Flash 提交第 6 张参考图或任何参考视频时同样被拒绝。
+- [ ] 短剧默认尾帧续接时，下一段如果同时带上一段尾帧和角色/场景参考图，任务应在出站前失败，错误为不能混用首尾帧和参考素材。只有尾帧、没有其他参考图时，请求应是 `mode=keyframe` 且只带 `first_frame`。参考音频不应随这段首帧请求发出。
+- [ ] 图像渠道 Base URL 填 `https://apihub.agnes-ai.com/v1` 时，实际请求是 `POST https://apihub.agnes-ai.com/v1/images/generations`，地址里只有一个 `/v1`。已保存的国内站 `https://api.agnes-ai.cn` 渠道仍打到 `https://api.agnes-ai.cn/v1/images/generations`。
+
 ## 短信认证与多方式登录
 
 - [ ] 使用测试租户的已审核签名、模板和指定接收号码分别验收阿里云、腾讯云。核对试发记录、受理结果、实际收信和日限额。

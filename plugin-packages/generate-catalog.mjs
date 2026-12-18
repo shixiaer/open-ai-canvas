@@ -946,14 +946,18 @@ const agnesReferenceImages = mediaWithRoles("request.images", ["reference_image"
 const agnesReferenceMode = { $or: [gt(len(agnesReferenceImages), 0), gt(len(ref("request.videos")), 0), gt(len(ref("request.audios")), 0)] };
 
 add({
-  id: "agnes-video-25", version: "2.0.1", providerId: "agnes-video", name: "Agnes Video 2.5 / 2.5 Flash", vendor: "Agnes AI", capability: "video",
+  id: "agnes-video-25", version: "2.0.2", providerId: "agnes-video", name: "Agnes Video 2.5 / 2.5 Flash", vendor: "Agnes AI", capability: "video",
   videoReferences: numberedImages("images"),
   baseUrl: "https://apihub.agnes-ai.com/v1", auth: bearer, params: videoParams, requiresPublicMediaUrls: true,
+  notes: "Agnes Video 2.5 的 size 只接受 720P、1080P、1K、2K。reference 模式最多 8 张参考图、1 个参考视频、3 段参考音频。2.5 Flash 只接受 720P，最多 5 张参考图、3 段参考音频，不接受参考视频。keyframe 不能同时带 images、audios 或 videos。",
   validations: [
     { assert: { $in: [ref("request.model"), ["agnes-video-2.5", "agnes-video-2.5-flash"]] }, message: "Agnes 2.5 插件仅支持 agnes-video-2.5 与 agnes-video-2.5-flash" },
     { assert: { $and: [{ $gte: [ref("request.duration"), 4] }, { $lte: [ref("request.duration"), 12] }] }, message: "Agnes Video 2.5 时长必须在 4–12 秒之间" },
-    { assert: { $in: [{ $upper: coalesce(ref("request.resolution"), "720P") }, ["720P", "960P", "2K"]] }, message: "Agnes Video 2.5 分辨率必须是 720P、960P 或 2K" },
+    { assert: { $in: [{ $upper: coalesce(ref("request.resolution"), "720P") }, ["720P", "1080P", "1K", "2K"]] }, message: "Agnes Video 2.5 分辨率必须是 720P、1080P、1K 或 2K" },
     { assert: { $not: { $and: [gt(len(agnesFrameImages), 0), agnesReferenceMode] } }, message: "Agnes Video 2.5 不能同时混用首尾帧和角色、视频或音频参考素材" },
+    { assert: { $or: [eq(ref("request.model"), "agnes-video-2.5-flash"), lte(len(ref("request.images")), 8)] }, message: "Agnes Video 2.5 最多支持 8 张参考图" },
+    { assert: { $or: [eq(ref("request.model"), "agnes-video-2.5-flash"), lte(len(ref("request.videos")), 1)] }, message: "Agnes Video 2.5 最多支持 1 个参考视频" },
+    { assert: lte(len(ref("request.audios")), 3), message: "Agnes Video 2.5 最多支持 3 段参考音频" },
     { assert: { $or: [ne(ref("request.model"), "agnes-video-2.5-flash"), eq({ $upper: coalesce(ref("request.resolution"), "720P") }, "720P")] }, message: "Agnes Video 2.5 Flash 仅支持 720P" },
     { assert: { $or: [ne(ref("request.model"), "agnes-video-2.5-flash"), { $lte: [len(ref("request.images")), 5] }] }, message: "Agnes Video 2.5 Flash 最多支持 5 张参考图" },
     { assert: { $or: [ne(ref("request.model"), "agnes-video-2.5-flash"), eq(len(ref("request.videos")), 0)] }, message: "Agnes Video 2.5 Flash 不支持参考视频" }
@@ -1003,9 +1007,17 @@ const agnesImageSize = conditional(agnesImageIsPixel, agnesImageAspect, {
 });
 
 add({
-  id: "agnes-image", providerId: "agnes-image", name: "Agnes Image", vendor: "Agnes AI", capability: "image",
+  id: "agnes-image", version: "2.1.1", providerId: "agnes-image", name: "Agnes Image", vendor: "Agnes AI", capability: "image",
+  // 默认地址继续用国内站，避免升级插件后把已保存的国内渠道改到国际站。
+  // 创建路径带 originPath，填 https://apihub.agnes-ai.com/v1 时按域名根拼 /v1/images/generations，不会变成 /v1/v1。
   baseUrl: "https://api.agnes-ai.cn", auth: bearer, params: imageParams, requiresPublicMediaUrls: false,
-  notes: "Agnes 官方图像端点，同步返回。文生图与图生图共用 /v1/images/generations：不传 image 为文生图，传 image 为图生图或多图合成。size 必填，取 1K/2K/3K/4K 档位或 WxH 精确尺寸；画面比例走独立的 ratio 字段。参考图放在 extra_body.image，支持公共 HTTPS URL 或 Data URI Base64。顶层 response_format 是官方明确列出的错误写法，输出格式只能声明在 extra_body.response_format。该端点不接受 n，单次请求固定返回一张图片，需要多张时由上层拆分为多个任务。",
+  readmeIntro: "国际站图像接口是 `POST https://apihub.agnes-ai.com/v1/images/generations`。插件默认 Base URL 仍是国内站 `https://api.agnes-ai.cn`，已保存的国内渠道不会因升级改址。国际站渠道把 Base URL 填成 `https://apihub.agnes-ai.com/v1`：创建路径 `/v1/images/generations` 声明了 `originPath`，按域名根替换路径，实际请求是 `https://apihub.agnes-ai.com/v1/images/generations`，不会拼成 `/v1/v1`。",
+  imageParameters: [
+    { name: "size", label: "画幅 / 尺寸", type: "string", binding: "aspectRatio" },
+    { name: "imageResolution", label: "分辨率", type: "string", binding: "resolution", values: ["1k", "2k", "4k"], default: "1k", pricing: true },
+    { name: "count", label: "生成数量", type: "integer", binding: "imageCount", min: 1, max: 100, step: 1, default: 1 }
+  ],
+  notes: "Agnes 官方图像端点，同步返回。文生图与图生图共用 /v1/images/generations：不传 image 为文生图，传 image 为图生图或多图合成。size 必填，取 1K/2K/3K/4K 档位或 WxH 精确尺寸；画面比例走独立的 ratio 字段。参考图放在 extra_body.image，支持公共 HTTPS URL 或 Data URI Base64。顶层 response_format 是官方明确列出的错误写法，输出格式只能声明在 extra_body.response_format。该端点不接受 n，单次请求固定返回一张图片，需要多张时由上层拆分为多个任务。默认 Base URL 保持国内站 https://api.agnes-ai.cn。国际站同一路径是 POST https://apihub.agnes-ai.com/v1/images/generations；渠道 Base URL 填 https://apihub.agnes-ai.com/v1 时，originPath 按域名根替换路径，不会拼成 /v1/v1。",
   validations: [
     { assert: { $or: [{ $in: [agnesImageAspect, ["", "auto", ...agnesImageRatios]] }, eq(len(split(agnesImageAspect, "x")), 2)] }, message: "Agnes 图像只支持 1:1、3:4、4:3、16:9、9:16、2:3、3:2、21:9 比例或 WxH 像素尺寸" }
   ],

@@ -542,10 +542,12 @@ func applyModelSpecificVideoCapability(profile *VideoCapabilityConfig, protocol 
 	value := *profile
 	value.References = profile.References
 	flash := normalizedModel == "agnes-video-2.5-flash"
-	value.References.MaxImages = 9
-	value.References.MaxVideos = 3
+	// 官方 Video 2.5：参考图最多 8 张且单张小于 15MB，参考视频最多 1 个且小于 50MB，参考音频最多 3 段且单段小于 15MB。
+	value.References.MaxImages = 8
+	value.References.MaxImageBytes = 15 * 1024 * 1024
+	value.References.MaxVideos = 1
 	value.References.MaxAudios = 3
-	value.References.MaxVideoBytes = 200 * 1024 * 1024
+	value.References.MaxVideoBytes = 50 * 1024 * 1024
 	value.References.MaxAudioBytes = 15 * 1024 * 1024
 	if flash {
 		value.References.MaxImages = 5
@@ -555,7 +557,7 @@ func applyModelSpecificVideoCapability(profile *VideoCapabilityConfig, protocol 
 	value.Duration = VideoDurationConfig{Selection: "range", Min: 4, Max: 12, Step: 1, Default: 5}
 	value.Ratios = []string{"21:9", "16:9", "4:3", "1:1", "3:4", "9:16"}
 	value.DefaultRatio = "16:9"
-	value.Resolutions = []string{"720P", "960P", "2K"}
+	value.Resolutions = []string{"720P", "1080P", "1K", "2K"}
 	if flash {
 		value.Resolutions = []string{"720P"}
 	}

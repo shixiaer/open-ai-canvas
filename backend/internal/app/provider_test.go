@@ -155,6 +155,25 @@ func TestProtocolRequestURLCanResolveSameOriginRootPath(t *testing.T) {
 	}
 }
 
+func TestAgnesImageOriginPathKeepsSingleV1(t *testing.T) {
+	for _, test := range []struct {
+		base string
+		want string
+	}{
+		{base: "https://apihub.agnes-ai.com/v1", want: "https://apihub.agnes-ai.com/v1/images/generations"},
+		{base: "https://apihub.agnes-ai.com", want: "https://apihub.agnes-ai.com/v1/images/generations"},
+		{base: "https://api.agnes-ai.cn", want: "https://api.agnes-ai.cn/v1/images/generations"},
+	} {
+		got, err := protocolRequestURL(test.base, protocol.RequestSpec{Path: "/v1/images/generations", OriginPath: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != test.want {
+			t.Fatalf("image URL for %s = %q, want %q", test.base, got, test.want)
+		}
+	}
+}
+
 func TestRunVideoTaskUsesDeclarativeAgnesJSONProtocol(t *testing.T) {
 	t.Setenv("CANVAS_ALLOW_PRIVATE_UPSTREAMS", "true")
 	center, err := newPluginRuntime(t.TempDir())
@@ -165,7 +184,7 @@ func TestRunVideoTaskUsesDeclarativeAgnesJSONProtocol(t *testing.T) {
 	if !ok {
 		t.Fatal("declarative Agnes adapter is missing")
 	}
-	if metadata := adapter.Metadata(); metadata.Version != "2.0.1" || metadata.Execution != "declarative" || !metadata.RequiresPublicMediaURLs {
+	if metadata := adapter.Metadata(); metadata.Version != "2.0.2" || metadata.Execution != "declarative" || !metadata.RequiresPublicMediaURLs {
 		t.Fatalf("Agnes runtime metadata = %#v", metadata)
 	}
 

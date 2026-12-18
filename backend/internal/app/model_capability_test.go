@@ -357,12 +357,21 @@ func TestAgnesVideo25CapabilityUsesOfficialLimits(t *testing.T) {
 	if standard.Duration.Min != 4 || standard.Duration.Max != 12 || standard.Duration.Default != 5 {
 		t.Fatalf("Agnes 2.5 duration = %#v", standard.Duration)
 	}
-	if fmt.Sprint(standard.Resolutions) != fmt.Sprint([]string{"720P", "960P", "2K"}) || standard.References.MaxVideos != 3 {
+	if fmt.Sprint(standard.Resolutions) != fmt.Sprint([]string{"720P", "1080P", "1K", "2K"}) || standard.References.MaxImages != 8 || standard.References.MaxVideos != 1 || standard.References.MaxAudios != 3 || standard.References.MaxImageBytes != 15*1024*1024 || standard.References.MaxVideoBytes != 50*1024*1024 {
 		t.Fatalf("Agnes 2.5 capability = %#v", standard)
 	}
 	flash := DefaultModelCapabilityConfigForModel("agnes-video", "agnes-video-2.5-flash").Video
-	if fmt.Sprint(flash.Resolutions) != fmt.Sprint([]string{"720P"}) || flash.References.MaxImages != 5 || flash.References.MaxVideos != 0 {
+	if fmt.Sprint(flash.Resolutions) != fmt.Sprint([]string{"720P"}) || flash.References.MaxImages != 5 || flash.References.MaxVideos != 0 || flash.References.MaxAudios != 3 || flash.References.MaxVideoBytes != 0 {
 		t.Fatalf("Agnes 2.5 Flash capability = %#v", flash)
+	}
+	if got := videoResolutionNameRequest(standard, "1440"); got != "2K" {
+		t.Fatalf("stored 2K alias = %q", got)
+	}
+	if err := validateVideoTask(standard, canvasGenerationInput{Config: providerConfig{InterfaceType: "agnes-video", Model: "agnes-video-2.5", VideoSeconds: "5", Size: "16:9", VQuality: "1440"}}); err != nil {
+		t.Fatalf("1440 should match Agnes 2K: %v", err)
+	}
+	if err := validateVideoTask(standard, canvasGenerationInput{Config: providerConfig{InterfaceType: "agnes-video", Model: "agnes-video-2.5", VideoSeconds: "5", Size: "16:9", VQuality: "960P"}}); err == nil {
+		t.Fatal("960P accepted")
 	}
 }
 

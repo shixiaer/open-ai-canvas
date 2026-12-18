@@ -12,7 +12,7 @@ import (
 
 func agnesAdapter() Adapter {
 	info := metadata("agnes-video", "Agnes 视频", "Agnes AI", CapabilityVideo, "POST /v1/videos", "GET /agnesapi?video_id={id}&model_name={model}", "application/json")
-	info.Version = "1.2.0"
+	info.Version = "1.2.1"
 	info.Description = "Agnes AI 官方异步视频协议，支持 Agnes Video V2.0、2.5 与 2.5 Flash。"
 	info.RequiresPublicMediaURLs = true
 	info.Parameters = []Parameter{
@@ -23,7 +23,7 @@ func agnesAdapter() Adapter {
 		{Name: "audios", Type: "media[]", Mapping: "audios", Description: "Agnes Video 2.5 系列 reference 模式支持。"},
 		{Name: "duration", Type: "integer", Mapping: "seconds/num_frames", Description: "2.5 系列映射为字符串 seconds；V2.0 按帧率换算 num_frames。"},
 		{Name: "aspectRatio", Type: "string", Values: []string{"21:9", "16:9", "4:3", "1:1", "3:4", "9:16"}, Mapping: "aspect_ratio", Description: "2.5 系列画幅比例；历史像素尺寸会在插件边界转换为对应比例。"},
-		{Name: "resolution", Type: "string", Values: []string{"720P", "960P", "2K"}, Mapping: "size", Description: "通用层分辨率档位，映射为 Agnes 的 size；Flash 固定 720P。"},
+		{Name: "resolution", Type: "string", Values: []string{"720P", "1080P", "1K", "2K"}, Mapping: "size", Description: "通用层分辨率档位，映射为 Agnes 的 size；Flash 固定 720P。"},
 	}
 	return builtinAdapter{
 		info:        info,
@@ -116,8 +116,19 @@ func buildAgnesV25Body(r GenerationRequest) (map[string]any, error) {
 		if len(r.Videos) > 0 {
 			return nil, fmt.Errorf("Agnes Video 2.5 Flash 不支持参考视频")
 		}
-	} else if size != "720P" && size != "960P" && size != "2K" {
-		return nil, fmt.Errorf("Agnes Video 2.5 size 必须是 720P、960P 或 2K")
+	} else {
+		if size != "720P" && size != "1080P" && size != "1K" && size != "2K" {
+			return nil, fmt.Errorf("Agnes Video 2.5 size 必须是 720P、1080P、1K 或 2K")
+		}
+		if len(r.Images) > 8 {
+			return nil, fmt.Errorf("Agnes Video 2.5 最多支持 8 张参考图")
+		}
+		if len(r.Videos) > 1 {
+			return nil, fmt.Errorf("Agnes Video 2.5 最多支持 1 个参考视频")
+		}
+	}
+	if len(r.Audios) > 3 {
+		return nil, fmt.Errorf("Agnes Video 2.5 最多支持 3 段参考音频")
 	}
 	body := map[string]any{
 		"model":        r.Model,
@@ -177,12 +188,14 @@ func normalizeAgnesV25Resolution(value string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "", "auto", "720", "720p":
 		return "720P", nil
-	case "960", "960p":
-		return "960P", nil
+	case "1080", "1080p":
+		return "1080P", nil
+	case "1k":
+		return "1K", nil
 	case "2k", "1440", "1440p":
 		return "2K", nil
 	default:
-		return "", fmt.Errorf("Agnes Video 2.5 分辨率必须是 720P、960P 或 2K")
+		return "", fmt.Errorf("Agnes Video 2.5 分辨率必须是 720P、1080P、1K 或 2K")
 	}
 }
 

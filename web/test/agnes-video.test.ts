@@ -75,11 +75,7 @@ describe("Agnes Video 2.5 request contract", () => {
             return { data: { id: "task-1", video_id: "video-1", status: "queued" } };
         }) as typeof axios.request;
 
-        const task = await createVideoGenerationTask(
-            configForAgnes("agnes-video-2.5", { size: "1280x720" }),
-            "自我介绍图片1",
-            [{ id: "image-1", name: "reference.png", type: "image/png", dataUrl: "", url: "https://cdn.example.com/reference.png" }],
-        );
+        const task = await createVideoGenerationTask(configForAgnes("agnes-video-2.5", { size: "1280x720" }), "自我介绍图片1", [{ id: "image-1", name: "reference.png", type: "image/png", dataUrl: "", url: "https://cdn.example.com/reference.png" }]);
 
         expect(task).toEqual({ id: "video-1", provider: "agnes", model: "agnes::agnes-video-2.5" });
         expect(requestBody).not.toBeInstanceOf(FormData);
@@ -127,16 +123,9 @@ describe("Agnes Video 2.5 request contract", () => {
     test("treats a single storyboard character image as a reference asset", async () => {
         const config = resolveModelRequestConfig(configForAgnes(), "agnes::agnes-video-2.5");
         const { calls, deps } = providerDeps(config);
-        await createAgnesVideoTask(
-            deps,
-            config,
-            "agnes::agnes-video-2.5",
-            "保持角色一致",
-            [{ id: "character-1", name: "character.png", type: "image/png", dataUrl: "", url: "https://cdn.example.com/character.png" }],
-            [],
-            [],
-            { videoEditOperation: "reference_to_video" },
-        );
+        await createAgnesVideoTask(deps, config, "agnes::agnes-video-2.5", "保持角色一致", [{ id: "character-1", name: "character.png", type: "image/png", dataUrl: "", url: "https://cdn.example.com/character.png" }], [], [], {
+            videoEditOperation: "reference_to_video",
+        });
 
         expect(calls[0]?.body).toMatchObject({
             mode: "reference",
@@ -181,12 +170,39 @@ describe("Agnes Video 2.5 request contract", () => {
     test("publishes Agnes-specific capability limits", () => {
         expect(defaultModelCapabilityConfig("agnes-video", "agnes-video-2.5").video).toMatchObject({
             duration: { selection: "range", min: 4, max: 12, default: 5 },
-            resolutions: ["720P", "960P", "2K"],
+            references: { maxImages: 8, maxVideos: 1, maxAudios: 3, maxImageBytes: 15 * 1024 * 1024, maxVideoBytes: 50 * 1024 * 1024 },
+            resolutions: ["720P", "1080P", "1K", "2K"],
             defaultResolution: "720P",
         });
         expect(defaultModelCapabilityConfig("agnes-video", "agnes-video-2.5-flash").video).toMatchObject({
-            references: { maxImages: 5, maxVideos: 0 },
+            references: { maxImages: 5, maxVideos: 0, maxAudios: 3 },
             resolutions: ["720P"],
         });
+    });
+
+    test("accepts official 2.5 tiers and rejects the retired reference caps", async () => {
+        for (const [vquality, size] of [
+            ["1080P", "1080P"],
+            ["1K", "1K"],
+            ["2K", "2K"],
+        ] as const) {
+            const config = resolveModelRequestConfig(configForAgnes("agnes-video-2.5", { vquality }), "agnes::agnes-video-2.5");
+            const { calls, deps } = providerDeps(config);
+            await createAgnesVideoTask(deps, config, "agnes::agnes-video-2.5", "分辨率", [], [], []);
+            expect(calls[0]?.body).toMatchObject({ size, mode: "text" });
+        }
+
+        const retired = resolveModelRequestConfig(configForAgnes("agnes-video-2.5", { vquality: "960P" }), "agnes::agnes-video-2.5");
+        await expect(createAgnesVideoTask(providerDeps(retired).deps, retired, "agnes::agnes-video-2.5", "test", [], [], [])).rejects.toThrow("1080P");
+
+        const referenceConfig = resolveModelRequestConfig(configForAgnes(), "agnes::agnes-video-2.5");
+        const images = Array.from({ length: 9 }, (_, index) => ({ id: `image-${index}`, name: `${index}.png`, type: "image/png", dataUrl: "", url: `https://cdn.example.com/${index}.png` }));
+        await expect(createAgnesVideoTask(providerDeps(referenceConfig).deps, referenceConfig, "agnes::agnes-video-2.5", "test", images, [], [])).rejects.toThrow("8 张");
+
+        const videos = [
+            { id: "video-1", name: "a.mp4", type: "video/mp4", url: "https://cdn.example.com/a.mp4" },
+            { id: "video-2", name: "b.mp4", type: "video/mp4", url: "https://cdn.example.com/b.mp4" },
+        ];
+        await expect(createAgnesVideoTask(providerDeps(referenceConfig).deps, referenceConfig, "agnes::agnes-video-2.5", "test", [], videos, [])).rejects.toThrow("1 个参考视频");
     });
 });

@@ -441,6 +441,29 @@ func TestOfficialAgentProfilesMapToolRequestsAndResponses(t *testing.T) {
 	}
 }
 
+func TestAgnesPackageAspectRatioByMode(t *testing.T) {
+	adapter := officialPackageAdapter(t, "agnes-video-25.yingce-plugin", "agnes-video")
+	for _, mode := range []string{"text", "reference", "keyframe"} {
+		request := GenerationRequest{Model: "agnes-video-2.5-flash", Prompt: "move", Duration: 5, Resolution: "720P", AspectRatio: "9:16"}
+		if mode != "text" {
+			frame := MediaReference{URL: "https://cdn.example/first.png", Role: "first_frame"}
+			if mode == "reference" {
+				frame.Role = "reference_image"
+			}
+			request.Images = []MediaReference{frame}
+		}
+		spec, err := adapter.BuildCreate(context.Background(), RequestContext{Request: request})
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := manifestTestBody(t, spec)
+		ratio, present := body["aspect_ratio"]
+		if body["mode"] != mode || (mode == "keyframe" && present) || (mode != "keyframe" && ratio != "9:16") {
+			t.Fatalf("%s payload = %#v", mode, body)
+		}
+	}
+}
+
 func TestOfficialVideoProfilesPreserveExplicitMediaRoles(t *testing.T) {
 	tests := []struct {
 		packageName string
@@ -483,6 +506,9 @@ func TestOfficialVideoProfilesPreserveExplicitMediaRoles(t *testing.T) {
 				body := manifestTestBody(t, spec)
 				if body["mode"] != "keyframe" || body["first_frame"] != "https://cdn.example/first.png" || body["last_frame"] != "https://cdn.example/last.png" {
 					t.Fatalf("Agnes keyframe payload = %#v", body)
+				}
+				if _, exists := body["aspect_ratio"]; exists {
+					t.Fatalf("Agnes keyframe must omit aspect_ratio: %#v", body)
 				}
 			},
 		},

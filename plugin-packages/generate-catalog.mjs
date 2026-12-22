@@ -946,10 +946,10 @@ const agnesReferenceImages = mediaWithRoles("request.images", ["reference_image"
 const agnesReferenceMode = { $or: [gt(len(agnesReferenceImages), 0), gt(len(ref("request.videos")), 0), gt(len(ref("request.audios")), 0)] };
 
 add({
-  id: "agnes-video-25", version: "2.0.2", providerId: "agnes-video", name: "Agnes Video 2.5 / 2.5 Flash", vendor: "Agnes AI", capability: "video",
+  id: "agnes-video-25", version: "2.0.3", providerId: "agnes-video", name: "Agnes Video 2.5 / 2.5 Flash", vendor: "Agnes AI", capability: "video",
   videoReferences: numberedImages("images"),
   baseUrl: "https://apihub.agnes-ai.com/v1", auth: bearer, params: videoParams, requiresPublicMediaUrls: true,
-  notes: "Agnes Video 2.5 的 size 只接受 720P、1080P、1K、2K。reference 模式最多 8 张参考图、1 个参考视频、3 段参考音频。2.5 Flash 只接受 720P，最多 5 张参考图、3 段参考音频，不接受参考视频。keyframe 不能同时带 images、audios 或 videos。",
+  notes: "Agnes Video 2.5 的 size 只接受 720P、1080P、1K、2K。reference 模式最多 8 张参考图、1 个参考视频、3 段参考音频。2.5 Flash 只接受 720P，最多 5 张参考图、3 段参考音频，不接受参考视频。keyframe 的画幅跟随输入图片，不发送 aspect_ratio、images、audios 或 videos。",
   validations: [
     { assert: { $in: [ref("request.model"), ["agnes-video-2.5", "agnes-video-2.5-flash"]] }, message: "Agnes 2.5 插件仅支持 agnes-video-2.5 与 agnes-video-2.5-flash" },
     { assert: { $and: [{ $gte: [ref("request.duration"), 4] }, { $lte: [ref("request.duration"), 12] }] }, message: "Agnes Video 2.5 时长必须在 4–12 秒之间" },
@@ -966,7 +966,8 @@ add({
     model: ref("request.model"), prompt: ref("request.prompt"),
     mode: conditional(agnesReferenceMode, "reference", conditional(gt(len(ref("request.images")), 0), "keyframe", "text")),
     seconds: { $toString: ref("request.duration") }, size: { $upper: coalesce(ref("request.resolution"), "720P") },
-    aspect_ratio: coalesce(ref("request.aspectRatio"), "16:9"), n: coalesce(ref("request.output.count"), 1),
+    aspect_ratio: conditional({ $or: [agnesReferenceMode, eq(len(ref("request.images")), 0)] }, coalesce(ref("request.aspectRatio"), "16:9"), null),
+    n: coalesce(ref("request.output.count"), 1),
     first_frame: conditional({ $not: agnesReferenceMode }, omit(coalesce(firstMediaFieldWithRoles("request.images", ["first_frame"], "value"), first(map(sorted(ref("request.images")), "media", ref("media.value"))))), null),
     last_frame: conditional({ $not: agnesReferenceMode }, omit(firstMediaFieldWithRoles("request.images", ["last_frame"], "value")), null),
     images: conditional(agnesReferenceMode, omit(map(sorted(ref("request.images")), "media", ref("media.value"))), null),

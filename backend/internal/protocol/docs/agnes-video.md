@@ -24,7 +24,7 @@ Agnes AI 官方视频接口使用 Bearer API Key 和异步任务模型。宿主�
 
 ### Agnes Video 2.5 / 2.5 Flash
 
-公共请求字段包括 `model`、`prompt`、`mode`、`seconds`、`size`、`aspect_ratio`、`seed`、`n`。宿主固定 `n: 1`。宿主字段 `images` 在 `keyframe` 模式把前两张图片依次映射为 `first_frame`、`last_frame`；在 `reference` 模式映射为官方图片数组。宿主字段 `videos`、`audios` 分别映射为官方同名数组。参考视频当前发送 `{ "url": "..." }`，不臆造 `start_seconds` 或 `require_audio`。
+公共请求字段包括 `model`、`prompt`、`mode`、`seconds`、`size`、`seed`、`n`。仅 `text` 和 `reference` 模式发送 `aspect_ratio`，`keyframe` 模式的输出画幅跟随输入图片。宿主固定 `n: 1`。宿主字段 `images` 在 `keyframe` 模式把前两张图片依次映射为 `first_frame`、`last_frame`；在 `reference` 模式映射为官方图片数组。宿主字段 `videos`、`audios` 分别映射为官方同名数组。参考视频当前发送 `{ "url": "..." }`，不臆造 `start_seconds` 或 `require_audio`。
 
 ### Agnes Video V2.0
 

@@ -102,10 +102,6 @@ func buildAgnesV25Body(r GenerationRequest) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	aspectRatio, err := normalizeAgnesV25AspectRatio(defaultValue(r.AspectRatio, firstString(r.Extra, "aspect_ratio")))
-	if err != nil {
-		return nil, err
-	}
 	if r.Model == "agnes-video-2.5-flash" {
 		if size != "720P" {
 			return nil, fmt.Errorf("Agnes Video 2.5 Flash 仅支持 720P")
@@ -131,13 +127,19 @@ func buildAgnesV25Body(r GenerationRequest) (map[string]any, error) {
 		return nil, fmt.Errorf("Agnes Video 2.5 最多支持 3 段参考音频")
 	}
 	body := map[string]any{
-		"model":        r.Model,
-		"prompt":       r.Prompt,
-		"mode":         mode,
-		"seconds":      strconv.Itoa(seconds),
-		"size":         size,
-		"aspect_ratio": aspectRatio,
-		"n":            1,
+		"model":   r.Model,
+		"prompt":  r.Prompt,
+		"mode":    mode,
+		"seconds": strconv.Itoa(seconds),
+		"size":    size,
+		"n":       1,
+	}
+	if mode != "keyframe" {
+		aspectRatio, err := normalizeAgnesV25AspectRatio(defaultValue(r.AspectRatio, firstString(r.Extra, "aspect_ratio")))
+		if err != nil {
+			return nil, err
+		}
+		body["aspect_ratio"] = aspectRatio
 	}
 	if seed, ok := r.Extra["seed"]; ok {
 		body["seed"] = seed

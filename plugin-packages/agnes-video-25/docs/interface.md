@@ -46,7 +46,7 @@
 | `create.body.mode` | `{"$if":{"condition":{"$or":[{"$gt":[{"$len":{"$filter":{"from":{"$sortByOrder":{"$ref":"request.images"}},"as":"media","where":{"$in":[{"$ref":"media.role"},["reference_image","subject_reference","style_reference"]]}}}},0]},{"$gt":[{"$len":{"$ref":"request.videos"}},0]},{"$gt":[{"$len":{"$ref":"request.audios"}},0]}]},"then":"reference","else":{"$if":{"condition":{"$gt":[{"$len":{"$ref":"request.images"}},0]},"then":"keyframe","else":"text"}}}}` |
 | `create.body.seconds` | `{"$toString":{"$ref":"request.duration"}}` |
 | `create.body.size` | `{"$upper":{"$coalesce":[{"$ref":"request.resolution"},"720P"]}}` |
-| `create.body.aspect_ratio` | `{"$coalesce":[{"$ref":"request.aspectRatio"},"16:9"]}` |
+| `create.body.aspect_ratio` | `{"$if":{"condition":{"$or":[{"$or":[{"$gt":[{"$len":{"$filter":{"from":{"$sortByOrder":{"$ref":"request.images"}},"as":"media","where":{"$in":[{"$ref":"media.role"},["reference_image","subject_reference","style_reference"]]}}}},0]},{"$gt":[{"$len":{"$ref":"request.videos"}},0]},{"$gt":[{"$len":{"$ref":"request.audios"}},0]}]},{"$eq":[{"$len":{"$ref":"request.images"}},0]}]},"then":{"$coalesce":[{"$ref":"request.aspectRatio"},"16:9"]},"else":null}}` |
 | `create.body.n` | `{"$coalesce":[{"$ref":"request.output.count"},1]}` |
 | `create.body.first_frame` | `{"$if":{"condition":{"$not":{"$or":[{"$gt":[{"$len":{"$filter":{"from":{"$sortByOrder":{"$ref":"request.images"}},"as":"media","where":{"$in":[{"$ref":"media.role"},["reference_image","subject_reference","style_reference"]]}}}},0]},{"$gt":[{"$len":{"$ref":"request.videos"}},0]},{"$gt":[{"$len":{"$ref":"request.audios"}},0]}]}},"then":{"$omitEmpty":{"$coalesce":[{"$first":{"$map":{"from":{"$filter":{"from":{"$sortByOrder":{"$ref":"request.images"}},"as":"media","where":{"$in":[{"$ref":"media.role"},["first_frame"]]}}},"as":"media","in":{"$ref":"media.value"}}}},{"$first":{"$map":{"from":{"$sortByOrder":{"$ref":"request.images"}},"as":"media","in":{"$ref":"media.value"}}}}]}},"else":null}}` |
 | `create.body.last_frame` | `{"$if":{"condition":{"$not":{"$or":[{"$gt":[{"$len":{"$filter":{"from":{"$sortByOrder":{"$ref":"request.images"}},"as":"media","where":{"$in":[{"$ref":"media.role"},["reference_image","subject_reference","style_reference"]]}}}},0]},{"$gt":[{"$len":{"$ref":"request.videos"}},0]},{"$gt":[{"$len":{"$ref":"request.audios"}},0]}]}},"then":{"$omitEmpty":{"$first":{"$map":{"from":{"$filter":{"from":{"$sortByOrder":{"$ref":"request.images"}},"as":"media","where":{"$in":[{"$ref":"media.role"},["last_frame"]]}}},"as":"media","in":{"$ref":"media.value"}}}}},"else":null}}` |
@@ -82,7 +82,7 @@
 
 ## 兼容边界
 
-Agnes Video 2.5 的 size 只接受 720P、1080P、1K、2K。reference 模式最多 8 张参考图、1 个参考视频、3 段参考音频。2.5 Flash 只接受 720P，最多 5 张参考图、3 段参考音频，不接受参考视频。keyframe 不能同时带 images、audios 或 videos。
+Agnes Video 2.5 的 size 只接受 720P、1080P、1K、2K。reference 模式最多 8 张参考图、1 个参考视频、3 段参考音频。2.5 Flash 只接受 720P，最多 5 张参考图、3 段参考音频，不接受参考视频。keyframe 的画幅跟随输入图片，不发送 aspect_ratio、images、audios 或 videos。
 
 <!-- YINGCE_MANIFEST_CONTRACT_START -->
 ## Manifest 完整接口定义
@@ -94,7 +94,7 @@ Agnes Video 2.5 的 size 只接受 720P、1080P、1K、2K。reference 模式最�
   "apiVersion": "yingce.plugin/v2",
   "id": "agnes-video-25",
   "name": "Agnes Video 2.5 / 2.5 Flash",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "author": "Agnes AI / 影策",
   "description": "Agnes Video 2.5 / 2.5 Flash 独立请求协议插件。",
   "documentation": "<当前插件的完整 documentation，由 README.md 与 docs/interface.md 拼接而成；为避免 JSON 递归，此处不重复展开正文。>",
@@ -612,12 +612,84 @@ Agnes Video 2.5 的 size 只接受 720P、1080P、1K、2K。reference 模式最�
               }
             },
             "aspect_ratio": {
-              "$coalesce": [
-                {
-                  "$ref": "request.aspectRatio"
+              "$if": {
+                "condition": {
+                  "$or": [
+                    {
+                      "$or": [
+                        {
+                          "$gt": [
+                            {
+                              "$len": {
+                                "$filter": {
+                                  "from": {
+                                    "$sortByOrder": {
+                                      "$ref": "request.images"
+                                    }
+                                  },
+                                  "as": "media",
+                                  "where": {
+                                    "$in": [
+                                      {
+                                        "$ref": "media.role"
+                                      },
+                                      [
+                                        "reference_image",
+                                        "subject_reference",
+                                        "style_reference"
+                                      ]
+                                    ]
+                                  }
+                                }
+                              }
+                            },
+                            0
+                          ]
+                        },
+                        {
+                          "$gt": [
+                            {
+                              "$len": {
+                                "$ref": "request.videos"
+                              }
+                            },
+                            0
+                          ]
+                        },
+                        {
+                          "$gt": [
+                            {
+                              "$len": {
+                                "$ref": "request.audios"
+                              }
+                            },
+                            0
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "$eq": [
+                        {
+                          "$len": {
+                            "$ref": "request.images"
+                          }
+                        },
+                        0
+                      ]
+                    }
+                  ]
                 },
-                "16:9"
-              ]
+                "then": {
+                  "$coalesce": [
+                    {
+                      "$ref": "request.aspectRatio"
+                    },
+                    "16:9"
+                  ]
+                },
+                "else": null
+              }
             },
             "n": {
               "$coalesce": [

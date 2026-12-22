@@ -86,7 +86,6 @@ describe("Agnes Video 2.5 request contract", () => {
             mode: "keyframe",
             seconds: "5",
             size: "720P",
-            aspect_ratio: "16:9",
             n: 1,
             first_frame: "https://cdn.example.com/reference.png",
         });
@@ -114,6 +113,7 @@ describe("Agnes Video 2.5 request contract", () => {
 
         expect(calls[0]?.body).toMatchObject({
             mode: "reference",
+            aspect_ratio: "16:9",
             images: ["https://cdn.example.com/1.png", "https://cdn.example.com/2.png", "https://cdn.example.com/3.png"],
             audios: ["https://cdn.example.com/audio.mp3"],
             videos: [{ url: "https://cdn.example.com/video.mp4" }],
@@ -189,7 +189,7 @@ describe("Agnes Video 2.5 request contract", () => {
             const config = resolveModelRequestConfig(configForAgnes("agnes-video-2.5", { vquality }), "agnes::agnes-video-2.5");
             const { calls, deps } = providerDeps(config);
             await createAgnesVideoTask(deps, config, "agnes::agnes-video-2.5", "分辨率", [], [], []);
-            expect(calls[0]?.body).toMatchObject({ size, mode: "text" });
+            expect(calls[0]?.body).toMatchObject({ size, mode: "text", aspect_ratio: "16:9" });
         }
 
         const retired = resolveModelRequestConfig(configForAgnes("agnes-video-2.5", { vquality: "960P" }), "agnes::agnes-video-2.5");

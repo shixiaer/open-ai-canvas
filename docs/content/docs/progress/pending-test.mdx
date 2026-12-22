@@ -7,6 +7,8 @@ description: 当前项目已实现功能的手工验证清单与未确认边界
 
 ## Agnes 国际站视频档位
 
+- [ ] 在 Agnes 2.5 和 2.5 Flash 中用单首帧、首尾帧生成视频，确认 `keyframe` 请求省略 `aspect_ratio`，输出画幅跟随输入图片。文生视频和参考模式仍应发送所选画幅。
+
 对照 [Agnes Video 2.5](https://www.agnes-ai.com/zh-Hans/docs/agnes-video-25) 与 [wiki 索引](https://wiki.agnes-ai.com/llms.txt) 后，2.5 的分辨率改为 `720P`、`1080P`、`1K`、`2K`，参考图最多 8 张、参考视频最多 1 个；2.5 Flash 仍只接受 `720P`、最多 5 张参考图，且不接受参考视频。图像插件默认 Base URL 仍是国内站 `https://api.agnes-ai.cn`。
 
 - [ ] 用国际站渠道（视频 Base URL `https://apihub.agnes-ai.com/v1`）分别提交 2.5 的 `720P`、`1080P`、`1K`、`2K`，以及 Flash 的 `720P`。确认 `960P` 在提交前被拒绝。

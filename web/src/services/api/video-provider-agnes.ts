@@ -120,7 +120,7 @@ function buildAgnesV25Payload(config: ResolvedAiConfig, model: string, prompt: s
         mode,
         seconds,
         size,
-        aspect_ratio: agnesAspectRatio(config.size),
+        ...(mode === "keyframe" ? {} : { aspect_ratio: agnesAspectRatio(config.size) }),
         n: 1,
     };
     if (mode === "keyframe") {

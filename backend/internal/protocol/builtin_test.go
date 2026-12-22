@@ -295,6 +295,9 @@ func TestAgnesMapsOfficialCreateAndPollContracts(t *testing.T) {
 	if create.Path != "/v1/videos" || body["mode"] != "keyframe" || body["seconds"] != "5" || body["size"] != "1080P" || body["first_frame"] != "https://cdn.example/first.png" {
 		t.Fatalf("create = %#v", create)
 	}
+	if _, exists := body["aspect_ratio"]; exists {
+		t.Fatalf("keyframe must inherit the image aspect ratio: %#v", body)
+	}
 	poll, err := adapter.BuildPoll(context.Background(), PollContext{Model: "agnes-video-2.5", TaskID: "video/1"})
 	if err != nil {
 		t.Fatal(err)
